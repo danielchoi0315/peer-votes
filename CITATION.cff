@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this software when using the comparison method."
+type: software
+title: "Peer votes and diagnostic accuracy"
+version: "1.0.0"
+license: Apache-2.0
+authors:
+  - given-names: Daniel
+    family-names: Choi
+    affiliation: University of Calgary
+abstract: "Compare fixed AI and individual reader decisions against a clinical diagnosis and a vote of three other responses. Regenerate the study figures in R from aggregate tables."
+keywords:
+  - diagnostic accuracy
+  - reader studies
+  - medical imaging

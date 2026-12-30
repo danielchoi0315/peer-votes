@@ -1,0 +1,12 @@
+# Only the release files are tracked. Keep other case files outside this folder.
+/*
+!/README.md
+!/peer_votes.py
+!/test_peer_votes.py
+!/example.csv
+!/paper_counts.csv
+!/CITATION.cff
+!/LICENSE
+!/.gitignore
+!/figures.R
+!/figure_inputs.zip
