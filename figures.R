@@ -18,15 +18,28 @@ if (export) {
 }
 stopifnot(capabilities("cairo"))
 font <- Sys.getenv("PAPER_PLOT_FONT", "Arial")
-ink <- "#171A1E"
-quiet <- "#394954"
-line <- "#B7C2C8"
-guide <- "#E4EAED"
-blue <- "#005F91"
-orange <- "#B64E16"
-teal <- "#963680"
-muted <- "#8B9DA8"
-pale <- "#FBE8D9"
+# Colour carries the scoring reference. Keep row labels and measurements neutral.
+ink <- "#111111"
+quiet <- "#343434"
+axisInk <- "#414141"
+zeroInk <- "#717171"
+line <- "#B8B8BA"
+guide <- "#E7E7E8"
+rulecol <- "#D4D4D5"
+sepcol <- "#ABABAF"
+wash <- "#F6F6F6"
+partner <- "#919195"
+
+# Blue / vermilion for diagnoses and peer votes; secondary marks have distinct shapes.
+blue <- "#3C5488"
+warm <- "#D95239"
+sea <- "#197E78"
+bright <- sea
+violet <- "#80557C"
+grey <- "#565860"
+paleBlue <- "#DFE7F3"
+paleRust <- "#FBE4DF"
+negcol <- blue
 mm <- function(pt) pt / ggplot2::.pt
 number <- function(x, plus = TRUE, digits = 2L) {
   y <- sprintf(paste0("%", if (plus) "+" else "", ".", digits, "f"), x)
@@ -72,6 +85,8 @@ page <- function(H, W = 183) {
     coord_cartesian(xlim=c(0, W), ylim=c(0, H), expand=FALSE, clip="on")
   add <- function(layer) p <<- p + layer
   txt <- function(x, y, label, size = 8.55, col = ink, bold = FALSE, just = 0, angle = 0) {
+    # Subdued axes and black values retain contrast under monochrome printing.
+    col <- ifelse(col %in% c("white", "black", quiet, axisInk), col, ink)
     add(annotate("text", x=x, y=H-y, label=label, size=mm(max(base_pt, size)),
                  colour=col, family=font, fontface=if (bold) 2 else 1, angle=angle,
                  hjust=just, vjust=0.5, lineheight=0.99))
@@ -82,25 +97,25 @@ page <- function(H, W = 183) {
                      colour=col, linewidth=max(line_min,lwd), linetype=dash, lineend="butt", arrow=arrow))
   }
   point <- function(x,y,col=blue,shape=21,sz=2.22,edge="white",stroke=.38) {
-    add(annotate("point",x=x,y=H-y,shape=shape,size=max(1.12,sz-.40),colour=edge,fill=col,stroke=max(edge_min,stroke)))
+    add(annotate("point",x=x,y=H-y,shape=shape,size=max(1.15,sz-.30),colour=edge,fill=col,stroke=max(edge_min,stroke)))
   }
   rect <- function(x1,x2,y1,y2,col,edge=NA,lwd=.21) {
     add(annotate("rect",xmin=x1,xmax=x2,ymin=H-y2,ymax=H-y1,
                  fill=col,colour=edge,linewidth=max(line_min,lwd)))
   }
   header <- function(x,y,letter,title) {
-    txt(x,y,paste0(letter,")"),9.5,bold=TRUE)
-    txt(x+6.6,y+.1,title,9.35,bold=TRUE)
+    txt(x,y,paste0(letter,")"),9.7,bold=TRUE)
+    txt(x+6.6,y+.1,title,9.7,bold=TRUE)
   }
   key <- function(x,y,s,col,shape=22) {
-    point(x,y,col,shape,sz=2.05,edge=col,stroke=.18)
+    point(x,y,col,shape,sz=2.36,edge=col,stroke=.18)
     txt(x+3,y+.1,s,8.2)
   }
   axis <- function(map,ticks,top,baseline,caption,lab=ticks,zero=TRUE) {
     xs <- map(ticks)
-    if(zero) seg(map(0),top,map(0),baseline,quiet,.29)
-    seg(min(xs),baseline,max(xs),baseline,quiet,.24)
-    seg(xs,baseline,xs,baseline+1,quiet,.24)
+    if(zero) seg(map(0),top,map(0),baseline,zeroInk,.54,2)
+    seg(min(xs),baseline,max(xs),baseline,axisInk,.54)
+    seg(xs,baseline,xs,baseline+1.12,axisInk,.54)
     txt(xs,baseline+3.6,sub("^-","\u2212",as.character(lab)),7.95,quiet,just=.5)
     txt(mean(range(xs)),baseline+8.1,caption,8.45,just=.5)
   }
@@ -129,22 +144,10 @@ page <- function(H, W = 183) {
 labelCI <- function(x,l,u) paste0(number(x),' (',number(l),' to ',number(u),')')
 whiskers <- function(g,axis,y,v,l,u,col=ink,shape=21,open=FALSE) {
   stopifnot(all(v>=l),all(v<=u))
-  g$seg(axis(l),y,axis(u),y,col,.63)
-  g$seg(axis(c(l,u)),rep(y,2)-1.02,axis(c(l,u)),rep(y,2)+1.02,col,.24)
-  g$point(axis(v),y,if(open) "white" else col,shape,if(open) 2.28 else 1.94,edge=col,stroke=edge_min)
+  g$seg(axis(l),y,axis(u),y,col,.72)
+  g$seg(axis(c(l,u)),rep(y,2)-1.06,axis(c(l,u)),rep(y,2)+1.06,col,.24)
+  g$point(axis(v),y,if(open) "white" else col,shape,if(open) 2.42 else 2.12,edge=col,stroke=edge_min)
 }
-# Main displays. Physical coordinates are in mm at full publication width.
-bright <- "#00626E"
-warm <- "#A6400E"
-violet <- "#764578"
-axisInk <- "#3E5159"
-rulecol <- "#C3D0D4"
-negcol <- "#63417B"
-poscol <- "#AD4715"
-paleBlue <- "#E6F1F5"
-paleRust <- "#F8EDE5"
-grey <- "#405865"
-
 
 # Main figures 1-3
 # Clinical graphics. Short labels match the definitions in the figure legends.
@@ -156,19 +159,18 @@ mem=csv('membership.csv')
 stopifnot(nrow(cdata)==6L,nrow(skin_rates)==40L,nrow(grupo)==72L,nrow(mem)==6L,
           all(cdata$n==c(2612,1510,417,258,152,498)),all(cdata$change<0),
           sum(cdata$copy_peer_gap<0)==4,all(abs(cdata$copy_agrees_pct-cdata$reader_peer-cdata$copy_peer_gap)<1e-7))
-sepcol='#AFBFC5'; wash='#F1F5F6'; partner='#657682';sea='#006B67'
 gradecols=c(blue,warm);shapes=c(21,22)
 fmt=function(v,k=2)number(v,FALSE,k)
 pct=function(v,k=2)paste0(fmt(v,k),'%')
 ci=function(v,l,h)paste0(number(v),' (',number(l),' to ',number(h),')')
-marks=function(g,x,y,col,shape,size=1.95)g$point(x,y,col,shape,size,col,.18)
+marks=function(g,x,y,col,shape,size=2.17)g$point(x,y,col,shape,size,col,.18)
 score1=function(){
   z=cdata[1,];u=keyed(csv('same_lesions.csv'),'rule','Original classifier')
   adj=keyed(csv('peer_interval.csv'),'label','peer')
   stopifnot(abs(u$source_gap-z$accuracy_gap)<1e-7,abs(u$peer_gap-z$peer_gap)<1e-7,
             abs(u$change-z$change)<1e-7,adj$high>0,adj$low<0)
   g=page(157)
-  g$header(1,3.8,'a','Scores on 2,612 biopsied lesions')
+  g$header(1,3.8,'a','Agreement on 2,612 biopsied lesions')
   g$key(3,11,'Biopsy',blue,21)
   g$key(34,11,'Peer vote',warm,22)
   # Separate tracks show the paired scores without suggesting a proven reversal of rank.
@@ -179,36 +181,37 @@ score1=function(){
     j=i+2
     y=c(22.2,40.2)[i]
     g$txt(2,y,c('AI','Reader')[i],7.7,ink,TRUE)
-    g$seg(x(score[i]),y,x(score[j]),y,partner,.6)
-    marks(g,x(score[i]),y,blue,21,2.24)
-    marks(g,x(score[j]),y,warm,22,2.24)
-    g$txt(x(score[i]),y-4.1,pct(score[i]),7.7,blue,TRUE,.5)
-    g$txt(x(score[j]),y+4.35,pct(score[j]),7.7,warm,TRUE,.5)
+    g$seg(x(score[i]),y,x(score[j]),y,partner,.65)
+    marks(g,x(score[i]),y,blue,21,2.55)
+    marks(g,x(score[j]),y,warm,22,2.55)
+    g$txt(x(score[i]),y-4.6,pct(score[i]),8.8,ink,FALSE,.5)
+    g$txt(x(score[j]),y+4.6,pct(score[j]),8.8,ink,FALSE,.5)
   }
-  g$axis(x,seq(65,85,5),52,52,'Matching answers (%)',zero=FALSE)
-  g$seg(85,1,85,62,sepcol,.19)
-  g$header(89,3.8,'b','AI minus reader and change in gap')
+  g$axis(x,seq(65,85,5),52,52,'Agreement (%)',zero=FALSE)
+  g$seg(85,1,85,62,rulecol,.54)
+  g$header(89,3.8,'b','AI minus reader (95% intervals)')
   pos=linear(-16,16,132,180)
-  g$seg(pos(0),10,pos(0),52,quiet,.24)
+  g$rect(89,181,40.5,51.4,wash)
+  g$seg(pos(0),10,pos(0),52,zeroInk,.54,2)
   values=c(z$accuracy_gap,z$peer_gap,z$peer_gap,z$change)
   low=c(u$source_lo,u$peer_lo,adj$low,u$change_lo)
   high=c(u$source_hi,u$peer_hi,adj$high,u$change_hi)
   for(i in 1:4){
     lev=c(14,24,34,46)[i]
     co=c(blue,warm,warm,ink)[i]
-    g$txt(90,lev-2,c('Biopsy','Vote','Vote, adjusted','Vote minus biopsy')[i],7.42,ink,i==4)
-    g$txt(90,lev+2.1,ci(values[i],low[i],high[i]),7.8,co,TRUE)
+    g$txt(90,lev-2,c('Biopsy','Peer vote','Peer vote, adjusted','Change in gap')[i],7.42,ink,i==4)
+    g$txt(90,lev+2.1,ci(values[i],low[i],high[i]),8.8,ink,i==4)
     whiskers(g,pos,lev,values[i],low[i],high[i],co,c(21,22,22,23)[i],i==3)
   }
-  g$seg(89,39.5,181,39.5,rulecol,.22)
+  g$seg(89,40.5,181,40.5,rulecol,.54)
   g$axis(pos,c(-15,-10,-5,0,5,10,15),10,52,'Percentage points',c('-15','-10','-5','0','+5','+10','+15'),FALSE)
   g$seg(2,65,181,65,rulecol,.2)
-  g$header(1,70.2,'c','How often did AI and a reader match each reference?')
-  g$txt(2,78,'Groups defined by',7.4,quiet,TRUE)
+  g$header(1,70.2,'c','Agreement on positive and negative cases')
+  g$txt(2,78,'Case group',7.4,quiet,TRUE)
   g$txt(c(55.5,74.8,181),78,c('AI (%)','Reader (%)','Gap (95% interval)'),7.34,quiet,TRUE,1)
   g$txt(82,78,'Favours reader',7.18,quiet)
   g$txt(138,78,'Favours AI',7.18,quiet,FALSE,1)
-  f=linear(-20,25,81,138)
+  f=linear(-30,30,81,138)
   g$seg(2,81,181,81,sepcol,.25)
   k=skin_rates[skin_rates$study=='histology',]
   k$cell=paste(k$scored_by,k$group)
@@ -217,14 +220,15 @@ score1=function(){
   k=keyed(k,'cell',c(paste('clinical',rates),paste('vote',rates)))
   stopifnot(nrow(k)==8,abs(k$gap_pp[3]-z$accuracy_gap)<1e-7,abs(k$gap_pp[7]-z$peer_gap)<1e-7)
   g$rect(2,181,98.5,115.2,wash)
-  g$axis(f,c(-20,-10,0,10,20,25),81,116,'AI minus reader (percentage points)',c('-20','-10','0','+10','+20','+25'))
+  g$seg(f(c(-20,-10,10,20)),81,f(c(-20,-10,10,20)),116,guide,.54)
+  g$axis(f,seq(-30,30,10),81,116,'AI minus reader (percentage points)',c('-30','-20','-10','0','+10','+20','+30'))
   for(i in 1:4){
     yy=c(86,94.1,103,111)[i]
     j=if(i%%2==1)1 else 2
     m=c(1,5,2,6)[i]
     d=k[m,]
     stopifnot(d$group==if(i<=2)'positive' else 'negative')
-    g$txt(2.3,yy,c('Biopsy positive','Vote positive','Biopsy negative','Vote negative')[i],7.5,gradecols[j],TRUE)
+    g$txt(2.3,yy,c('Biopsy positive','Vote positive','Biopsy negative','Vote negative')[i],8.8,ink,FALSE)
     g$txt(c(55.5,74.8),yy,fmt(c(d$ai_pct,d$reader_pct)),7.55,ink,FALSE,1)
     whiskers(g,f,yy,d$gap_pp,d$lower_pp,d$upper_pp,gradecols[j],shapes[j])
     g$txt(181,yy,ci(d$gap_pp,d$lower_pp,d$upper_pp),7.32,ink,FALSE,1)
@@ -240,11 +244,11 @@ score1=function(){
     all(abs(components-100*c(v$negative_reader-v$negative_ai,v$positive_reader-v$positive_ai)/v$expected_vote_positive)<1e-7))
   div=2+179*c(0,cumsum(components))/shortfall
   mid=(div[1:2]+div[2:3])/2
-  g$seg(2,128.5,181,128.5,sepcol,.23)
-  g$header(1,133.7,'d',paste0('Where did the ',fmt(shortfall),'-point shortfall in matching positive votes arise? (post hoc)'))
-  g$txt(mid,141,c('Biopsy negative','Biopsy positive'),8.8,ink,TRUE,.5)
+  g$seg(2,128.5,181,128.5,rulecol,.54)
+  g$header(1,133.7,'d',paste0('Contributions to the ',fmt(shortfall),'-point gap on positive votes (post hoc)'))
+  g$txt(mid,141,c('Biopsy negative','Biopsy positive'),8.8,ink,FALSE,.5)
   g$rect(div[1],div[2]-.23,144.5,154.1,negcol)
-  g$rect(div[2]+.23,div[3],144.5,154.1,'#DCE6EB')
+  g$rect(div[2]+.23,div[3],144.5,154.1,paleBlue)
   g$txt(mid[1],149.3,paste0(fmt(components[1]),' points from fewer false alarms'),9.2,'white',TRUE,.5)
   g$txt(mid[2],149.3,paste0(fmt(components[2]),' points'),9.2,ink,TRUE,.5)
   g$draw('fig1')
@@ -259,38 +263,39 @@ gastric=function(){
   stopifnot(nrow(x)==1,n==417,nrow(p)==3,all(p$group_by==c('clinical','clinical','vote')),
            all(p$scored_by==c('clinical','vote','vote')),abs(x$clinical1_vote1+x$clinical1_vote0-98)<1e-6,
            abs(x$clinical1_vote1+x$clinical0_vote1-x$expected_vote_positive)<1e-6)
-  g$header(1,3.3,'a','Similar numbers of positive results, different patients')
-  g$txt(2,10.5,'All 417 patients had gastric cancer. The test checked for Epstein-Barr virus (EBV).',7.62,quiet)
+  g$header(1,3.3,'a','Overlap between positive laboratory tests and positive votes')
+  g$txt(2,10.5,'Epstein-Barr virus (EBV) status in 417 patients with gastric cancer',7.62,quiet)
   sums=c(x$clinical1_vote0,x$clinical1_vote1,x$clinical0_vote1)
   xx=46+134*c(0,cumsum(sums))/sum(sums)
   mids=(xx[1:3]+xx[2:4])/2
   g$txt(mids,19,c('Test only','Both positive','Vote only'),7.4,quiet,TRUE,.5)
-  g$txt(2,27.65,'Test positive',7.6,ink,TRUE);g$txt(41,27.65,fmt(x$clinical_positive,0),7.7,blue,TRUE,1)
-  g$txt(2,38.35,'Vote positive',7.6,ink,TRUE);g$txt(41,38.35,fmt(x$expected_vote_positive,1),7.7,warm,TRUE,1)
+  g$txt(2,27.65,'Test positive',7.6,ink,TRUE);g$txt(41,27.65,fmt(x$clinical_positive,0),8.8,ink,FALSE,1)
+  g$txt(2,38.35,'Vote positive',7.6,ink,TRUE);g$txt(41,38.35,fmt(x$expected_vote_positive,1),8.8,ink,FALSE,1)
   for(i in 1:2){
     y=c(27.65,38.35)[i]
     for(j in i:(i+1)){
-      col=c(blue,sea,warm)[j]
+      col=c(blue,'#A8DCD3','#BF482F')[j]
       g$rect(xx[j]+.18,xx[j+1]-.18,y-4.85,y+4.85,col)
-      g$txt(mids[j],y,fmt(sums[j],1),8,'white',TRUE,.5)
+      g$txt(mids[j],y,fmt(sums[j],1),9.4,if(j==2)ink else 'white',TRUE,.5)
     }
   }
-  g$txt(2,49,paste0('Both methods classified ',fmt(x$clinical0_vote0,1),' tumours as negative on average. The aligned sections show the same tumours.'),7.36,quiet)
+  g$txt(2,49,paste0('Both methods classified ',fmt(x$clinical0_vote0,1),' tumours as negative on average. The aligned sections count the same tumours.'),7.36,quiet)
   g$seg(2,54,181,54,sepcol,.23)
-  g$header(1,59.6,'b','Only the first row measures detection of the virus')
-  g$txt(c(2,37),67.5,c('Positive by','Scored by'),7.35,quiet,TRUE)
-  g$txt(c(69,87,181),67.5,c('AI (%)','Reader (%)','Gap (95% interval)'),7.3,quiet,TRUE,1)
-  g$txt(91,67.5,'Reader higher',7.25,quiet,FALSE)
-  g$txt(138,67.5,'AI higher',7.25,quiet,FALSE,1)
+  g$header(1,59.6,'b','Only the first comparison measures sensitivity for EBV')
+  g$txt(c(2,33),67.5,c('Positive by','Scored by'),7.35,quiet,TRUE)
+  g$txt(c(66,87,181),67.5,c('AI (%)','Reader (%)','Gap (95% interval)'),7.3,quiet,TRUE,1)
+  g$txt(93,67.5,'Favours reader',7.25,quiet,FALSE)
+  g$txt(138,67.5,'Favours AI',7.25,quiet,FALSE,1)
   g$seg(2,70.8,181,70.8,sepcol,.22)
   g$rect(2,181,81,91,wash)
   f=linear(-20,40,93,138)
+  g$seg(f(20),70.9,f(20),101,guide,.54)
   g$axis(f,c(-20,0,20,40),70.9,101,'AI minus reader (percentage points)',c('-20','0','+20','+40'))
   for(i in 1:3){
     y=76+(i-1)*10
-    g$txt(2.3,y,c('Test (98)','Test (98)','Vote (96.6)')[i],7.6,c(blue,blue,warm)[i],TRUE)
-    g$txt(37,y,c('Test','Vote','Vote')[i],7.56,c(blue,warm,warm)[i],TRUE)
-    g$txt(c(69,87),y,fmt(c(p$ai_pct[i],p$reader_pct[i])),7.62,ink,FALSE,1)
+    g$txt(2.3,y,c('Test (98)','Test (98)','Vote (96.6)')[i],8.8,ink,FALSE)
+    g$txt(33,y,c('Test','Vote','Vote')[i],8.8,ink,FALSE)
+    g$txt(c(66,87),y,fmt(c(p$ai_pct[i],p$reader_pct[i])),7.62,ink,FALSE,1)
     whiskers(g,f,y,p$gap_pp[i],p$lower_pp[i],p$upper_pp[i],c(blue,warm,warm)[i],c(21,22,22)[i])
     g$txt(181,y,ci(p$gap_pp[i],p$lower_pp[i],p$upper_pp[i]),7.28,ink,FALSE,1)
   }
@@ -302,10 +307,12 @@ gastric=function(){
             all(abs(h$upper_pp-h$estimate_pp-qt(.975,h$df)*h$se_pp)<1e-6),
             all(abs(h$lower_pp-h$estimate_pp+qt(.975,h$df)*h$se_pp)<1e-6))
   g$seg(2,113,181,113,sepcol,.23)
-  g$header(1,118.2,'c','The lead for pathologists was larger than expected across all 417 patients (post hoc)')
+  g$header(1,118.2,'c','Observed and expected gaps for all 417 patients (post hoc)')
   ax=linear(-15,0,79,138)
+  g$txt(181,118.4,'Gap (95% interval)',8.8,quiet,TRUE,1)
   g$rect(2,181,137.2,145.4,wash)
-  g$axis(ax,seq(-15,0,5),122.5,145.9,'Percentage points',c('-15','-10','-5','0'))
+  g$seg(ax(c(-10,-5)),122.5,ax(c(-10,-5)),145.9,guide,.54)
+  g$axis(ax,seq(-15,0,5),122.5,145.9,'Difference (percentage points)',c('-15','-10','-5','0'))
   for (i in 1:3) {
     y=c(125.5,132.9,141.3)[i]
     co=c(grey,warm,ink)[i]
@@ -321,35 +328,37 @@ copy_panel=function(){
   z=cdata;labs=c('Biopsied skin lesions','Skin challenge images','Gastric, multicentre','Gastric, TCGA','Endoscopy, external','Endoscopy, internal')
   g$header(1,3.6,'a','Voting shifted all six gaps towards readers')
   g$key(118,3.6,'Diagnosis',blue,21);g$key(150,3.6,'Peer vote',warm,22)
-  x=linear(-15,15,70,140)
+  x=linear(-15,15,83,138)
   g$txt(2,12,'Series',7.5,quiet,TRUE)
-  g$txt(c(62,163,181),12,c('Sample','Clinical gap','Peer gap'),7.45,quiet,TRUE,1)
-  g$txt(70,12,'Favours reader',7.26,quiet);g$txt(140,12,'Favours AI',7.26,quiet,FALSE,1)
+  g$txt(c(76,162,181),12,c('Sample','Clinical gap','Peer gap'),7.45,quiet,TRUE,1)
+  g$txt(83,12,'Favours reader',7.26,quiet);g$txt(138,12,'Favours AI',7.26,quiet,FALSE,1)
   g$seg(2,15,181,15,sepcol,.2)
   yy=c(19.4,26,33.7,40.3,48,54.6)
   g$rect(2,181,30.25,43.85,wash)
+  g$seg(x(c(-10,-5,5,10)),15,x(c(-10,-5,5,10)),58.7,guide,.54)
   g$axis(x,c(-15,-10,-5,0,5,10,15),15,58.7,'AI minus reader (percentage points)',c('-15','-10','-5','0','+5','+10','+15'))
   for(i in 1:6){
     y=yy[i]
-    g$txt(2.1,y,labs[i],7.55,ink,i==1);g$txt(62,y,paste(count(z$n[i]),c('lesions','images','patients','slides','lesions','lesions')[i]),7.55,ink,FALSE,1)
+    g$txt(2.1,y,labs[i],7.55,ink,i==1);g$txt(76,y,paste(count(z$n[i]),c('lesions','images','patients','slides','lesions','lesions')[i]),7.55,ink,i==1,1)
     x0=x(z$accuracy_gap[i]);x1=x(z$peer_gap[i])
-    g$seg(x0,y,x1,y,'#8E9DA7',.48)
+    g$seg(x0,y,x1,y,partner,.64)
     marks(g,x0,y,blue,21);marks(g,x1,y,warm,22)
-    g$txt(163,y,number(z$accuracy_gap[i]),7.5,blue,TRUE,1);g$txt(181,y,number(z$peer_gap[i]),7.5,warm,TRUE,1)
+    g$txt(162,y,number(z$accuracy_gap[i]),8.8,ink,i==1,1);g$txt(181,y,number(z$peer_gap[i]),8.8,ink,i==1,1)
   }
   g$seg(2,70,181,70,sepcol,.21)
-  g$header(1,75,'b','How often did the vote agree with the recorded diagnosis or with one reader?')
+  g$header(1,75,'b','Agreement with a peer vote when the clinical diagnosis replaces AI')
   g$txt(2,82.6,'Series',7.48,quiet,TRUE)
-  g$txt(c(59,78.3,181),82.6,c('Copy (%)','Reader (%)','Gap (95% interval)'),7.35,quiet,TRUE,1)
-  g$txt(84.8,82.6,'Favours reader',7.12,quiet);g$txt(138,82.6,'Favours copy',7.12,quiet,FALSE,1)
+  g$txt(c(57,76,181),82.6,c('Copy (%)','Reader (%)','Gap (95% interval)'),7.35,quiet,TRUE,1)
+  g$txt(83,82.6,'Favours reader',7.12,quiet);g$txt(138,82.6,'Favours copy',7.12,quiet,FALSE,1)
   g$seg(2,85.5,181,85.5,sepcol,.21)
-  x=linear(-8,6,84.8,138)
+  x=linear(-8,8,83,138)
   g$rect(2,181,100.6,114.4,wash)
-  g$axis(x,c(-8,-6,-4,-2,0,2,4,6),85.5,127.9,'Copy minus reader (percentage points)',c('-8','-6','-4','-2','0','+2','+4','+6'))
+  g$seg(x(c(-4,4)),85.5,x(c(-4,4)),127.9,guide,.54)
+  g$axis(x,c(-8,-4,0,4,8),85.5,127.9,'Copy minus reader (percentage points)',c('-8','-4','0','+4','+8'))
   for(i in 1:6){
     y=yy[i]+70.4
     g$txt(2.1,y,labs[i],7.5,ink,i==1)
-    g$txt(c(59,78.3),y,fmt(c(z$copy_agrees_pct[i],z$reader_peer[i])),7.4,ink,FALSE,1)
+    g$txt(c(57,76),y,fmt(c(z$copy_agrees_pct[i],z$reader_peer[i])),8.8,ink,i==1,1)
     if(is.finite(z$copy_low[i])){
       whiskers(g,x,y,z$copy_peer_gap[i],z$copy_low[i],z$copy_high[i],warm,22)
       value=ci(z$copy_peer_gap[i],z$copy_low[i],z$copy_high[i])
@@ -357,7 +366,7 @@ copy_panel=function(){
       g$point(x(z$copy_peer_gap[i]),y,'white',24,2.25,edge=warm,stroke=.42)
       value=paste0(number(z$copy_peer_gap[i]),' (no interval)')
     }
-    g$txt(181,y,value,7.35,ink,FALSE,1)
+    g$txt(181,y,value,8.8,ink,i==1,1)
   }
   g$draw('fig3')
 }
@@ -392,16 +401,17 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     stopifnot(all(ss$ai_shift_pp >= -12),all(ss$reader_shift_pp<=9))
     for(i in 1:6){
       y=17.5+(i-1)*6.1
-      if (i%%2==0)g$rect(2,181,y-2.86,y+2.86,'#F1F5F7')
+      if (i%%2==0)g$rect(2,181,y-2.86,y+2.86,wash)
       g$txt(2.5,y,labs[i],7.5)
       f0=x(ss$ai_shift_pp[i]);f1=x(ss$reader_shift_pp[i])
-      g$seg(f0,y,f1,y,'#8799A0',.55)
+      g$seg(f0,y,f1,y,partner,.55)
       marks(g,f0,y,ink,21)
       marks(g,f1,y,violet,24)
       g$txt(c(136,155),y,number(c(ss$ai_shift_pp[i],ss$reader_shift_pp[i])),7.55,ink,FALSE,1)
       g$txt(181,y,number(ss$gap_shift_pp[i]),7.55,ink,TRUE,1)
     }
     g$axis(x,c(-12,-8,-4,0,4,8),13.5,51.5,'Score change (percentage points)',c('-12','-8','-4','0','+4','+8'),zero=TRUE)
+    g$seg(2,62.45,181,62.45,rulecol,.54)
     g$header(1,66.5,'b','How the change varied with the mix of gastric tumours')
     z=q[q$target=='change',];s=q[q$target=='source',];h=q[q$target=='peer',]
     stopifnot(all(z$n==c(319,98,417,417)),max(abs(h$gap_pp-s$gap_pp-z$gap_pp))<1e-7)
@@ -410,22 +420,23 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     g$txt(c(57,76,181),73.5,c('Clinical gap','Peer gap','Change (95% interval)'),7.2,axisInk,TRUE,1)
     f=linear(-50,10,82,139)
     g$seg(2,76,181,76,rulecol,.22)
-    g$rect(2,181,89.5,95.6,'#E9F3F3')
+    g$rect(2,181,89.5,95.6,wash)
     g$axis(f,c(-50,-40,-30,-20,-10,0,10),76,103.0,'Change in gap (percentage points)',c('-50','-40','-30','-20','-10','0','+10'))
     for(i in 1:4){
       y=79.9+6.39*(i-1)
       g$txt(2.25,y,c('EBV negative (319)','EBV positive (98)','All patients (417)','Equal weights (417)')[i],7.45,ink,i==3)
-      g$txt(57,y,number(s$gap_pp[i]),7.4,blue,TRUE,1)
-      g$txt(76,y,number(h$gap_pp[i]),7.4,warm,TRUE,1)
+      g$txt(57,y,number(s$gap_pp[i]),8.8,ink,i==3,1)
+      g$txt(76,y,number(h$gap_pp[i]),8.8,ink,i==3,1)
       whiskers(g,f,y,z$gap_pp[i],z$low_pp[i],z$high_pp[i],bright,21)
       g$txt(181,y,labelCI(z$gap_pp[i],z$low_pp[i],z$high_pp[i]),7.3,ink,i==3,1)
     }
-    g$header(1,115.7,'c','The change for every group of three pathologists')
+    g$seg(2,114,181,114,rulecol,.54)
+    g$header(1,118.5,'c','Change for each choice of three pathologists')
     w=linear(-9,0,48,177)
     g$txt(2,124.1,'20 overlapping panels',7.4,ink,TRUE)
     g$txt(2,129.6,'Same 417 patients',7.25,quiet)
     g$axis(w,seq(-9,0),119.8,131,'Change in gap (percentage points)')
-    g$txt(w(0)-1.5,121.3,'No change',7.15,quiet,FALSE,1)
+    g$txt(w(0)-1.5,122.9,'No change',7.15,quiet,FALSE,1)
     yoffset=numeric()
     for(i in seq_along(v)){
       level=0
@@ -448,21 +459,22 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
    n=c(u$held[1],diff(u$held))
    edge=2+c(0,cumsum(n))*179/sum(n)
    labs=c('Tissue diagnosis','Stable on serial imaging','Other evidence')
-   cols=c(blue,bright,grey)
+   cols=c(blue,'#A8DCD3','#DDDDDF')
    for (i in 1:3) {
      mid=(edge[i]+edge[i+1])/2
      g$rect(edge[i]+.18,edge[i+1]-.18,9,23,cols[i])
-     g$txt(mid,13.6,labs[i],7.6,'white',TRUE,.5)
-     g$txt(mid,18.9,count(n[i]),8.4,'white',TRUE,.5)
+     g$txt(mid,13.6,labs[i],8.8,if(i==1)'white'else ink,FALSE,.5)
+     g$txt(mid,18.9,count(n[i]),9.4,if(i==1)'white'else ink,TRUE,.5)
    }
-   g$txt(2,28.4,'The last group had expert consensus (230) or confocal microscopy with consensus (4).',7.3,quiet)
-   g$header(1,38.0,'b','Range of possible accuracy differences as more diagnoses are accepted')
+   g$txt(2,28.4,'Other evidence comprised expert consensus (230) or confocal microscopy with consensus (4).',7.3,quiet)
+   g$seg(2,33.2,181,33.2,rulecol,.54)
+   g$header(1,38.0,'b','Range of possible accuracy differences by evidence accepted')
    f=linear(-.6,9,72,178)
    g$txt(2,47,'Diagnoses held fixed',7.5,quiet,TRUE)
    g$txt(66,47,'Free to vary',7.45,quiet,TRUE,1)
    g$txt(f(u$peer_pp[1]),47,paste('Peer gap',number(u$peer_pp[1])),7.7,warm,TRUE,.5)
    g$seg(f(c(0,2,4,6,8)),50,f(c(0,2,4,6,8)),98,guide,.18)
-   g$seg(f(0),50,f(0),98,axisInk,.24)
+   g$seg(f(0),50,f(0),98,zeroInk,.54)
    g$seg(f(u$peer_pp[1]),50,f(u$peer_pp[1]),98,warm,.52,2)
    ys=c(59.5,74.5,89)
    for(i in 1:3){
@@ -497,9 +509,9 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     studies=c('multicenter/binary','tcga/binary','external/invasive','external/neoplasia',
               'internal/invasive','internal/neoplasia')
     labels=c('Gastric, multicentre','Gastric, TCGA','External, invasive','External, neoplasia','Internal, invasive','Internal, neoplasia')
-    lo='#795487';hi='#006B68'
-    g$header(1,3.2,'a','Did the vote change the gap?')
-    g$header(100,3.2,'b','Did the interval include the true gap?')
+    lo=violet;hi=sea
+    g$header(1,3.2,'a','Detecting a difference between gaps')
+    g$header(100,3.2,'b','Coverage of the clinical gap')
     g$key(3,11,'Simple random sample',lo,24)
     g$key(53,11,'Weighted sample',hi,23)
     g$seg(106,11,114,11,axisInk,.35,2);g$txt(116,11,'Target of 95% coverage',7.25,axisInk)
@@ -510,9 +522,9 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     f=linear(0,100,50,92);h=linear(90,100,113,177)
     tick=c(0,25,50,75,100);tick2=c(90,92,95,98,100)
     start=22;dh=6.62;end=start+18*dh
-    for(i in c(1,3,5))g$rect(2,181,start+3*dh*(i-1),start+3*dh*i,'#F0F5F6')
-    g$seg(f(tick),start,f(tick),end,'#9AABB4',.18,3)
-    g$seg(h(tick2),start,h(tick2),end,'#9AABB4',.18,3)
+    for(i in c(1,3,5))g$rect(2,181,start+3*dh*(i-1),start+3*dh*i,wash)
+    g$seg(f(tick),start,f(tick),end,'#DBDBDD',.54,1)
+    g$seg(h(tick2[tick2!=95]),start,h(tick2[tick2!=95]),end,'#DBDBDD',.54,1)
     g$rect(98,107,start-1,end+6,'white')
     g$seg(102.5,start,102.5,end+1,rulecol,.22)
     g$seg(h(95),start,h(95),end,axisInk,.31,2)
@@ -526,17 +538,18 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
         stopifnot(all(aa0$covered>=9000))
         g$txt(42,y,aa0$checks[1],7.5,ink,j==2,1)
         for(pts in list(f(aa0$peer_right/100),h(aa0$covered/100))){
-          g$seg(pts[1],y-1.18,pts[2],y+1.18,'#8C9BA4',.32)
-          g$point(pts[1],y-1.18,lo,24,1.85,edge=lo,stroke=.18)
-          g$point(pts[2],y+1.18,hi,23,1.85,edge=hi,stroke=.18)
+          g$seg(pts[1],y-1.29,pts[2],y+1.29,partner,.32)
+          g$point(pts[1],y-1.29,lo,24,1.70,edge=lo,stroke=.18)
+          g$point(pts[2],y+1.29,hi,23,1.70,edge=hi,stroke=.18)
         }
       }
     }
     g$seg(2,end,181,end,rulecol,.19)
     g$txt(f(tick),end+4.1,tick,7.3,quiet,FALSE,.5)
     g$txt(h(tick2),end+4.1,tick2,7.3,quiet,FALSE,.5)
+    g$seg(2,148.2,181,148.2,rulecol,.54)
     g$txt(2,152,'Each row shows 10,000 samples. Bold numbers mark the sample sizes closest to 10% of each series.',7.45,quiet)
-    g$txt(2,157,'Detection and coverage use different scales. Detecting a change in the gap can leave the ranking unclear.',7.45,quiet)
+    g$txt(2,157,'The panels use different scales. Detecting a change in the gap can leave the ranking unclear.',7.45,quiet)
     g$draw('figS6')
   }
   # All inputs in this file are study-level aggregates.
@@ -549,7 +562,7 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     stopifnot(nrow(z)==1,z$zero_right+z$zero_wrong+z$zero_open==10000,z$peer_right+z$peer_wrong+z$peer_open==10000)
     z
   }
-  ok='#00474D';bad='#731F09';open='#7D8F99';purp='#734577'
+  ok='#0D716F';bad='#BA412A';open='#DDDDDF'
   choices <- function(){
     g=page(132)
     # Each plotted width is proportional to the number of outcomes, including small nonzero counts.
@@ -569,7 +582,7 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     top=19.6;dh=16.4
     for(i in 1:6){
       row=top+(i-1)*dh
-      if(i%%2==0)g$rect(2,181,row,row+dh,'#F3F6F7')
+      if(i%%2==0)g$rect(2,181,row,row+dh,wash)
       g$seg(2,row,181,row,rulecol,.17)
       a0=pick(series[i])
       stopifnot(a0$records==c(417,258,152,152,498,498)[i],a0$checks==c(42,26,15,15,50,50)[i],is.numeric(a0$records))
@@ -579,7 +592,7 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
       stopifnot(a0$peer_pp!=0, a0$target_pp!=0, same == (i<=3), same || a0$target_pp>0)
       winner=if(a0$target_pp>0)'AI' else 'readers'
       msg=if(same) paste('Both favour',winner) else 'Vote reverses order'
-      g$txt(2.4,row+12.75,msg,7.28,if(same)quiet else ink,!same)
+      g$txt(2.4,row+12.75,msg,7.28,quiet,FALSE)
       
       for(k in 1:2){
         y=row+2.6+(k-1)*7.84
@@ -591,19 +604,20 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
           edge=left+c(0,cumsum(values)/10000*56.8)
           for(t in 1:3){
             if(values[t]>0)g$rect(edge[t],edge[t+1],y-1.03,y+1.03,c(ok,open,bad)[t])
-            g$txt(left+c(14,33,56.8)[t],y+3.15,count(values[t]),7.3,c(ok,axisInk,if(values[t]>0)bad else quiet)[t],values[t]>0&&t!=2,1)
+            g$txt(left+c(14,33,56.8)[t],y+3.15,count(values[t]),8.8,if(t==2)quiet else ink,values[t]>0&&t==3,1)
           }
         }
       }
     }
     g$seg(2,top+6*dh,181,top+6*dh,rulecol,.22)
     g$txt(2,122.25,'Each bar shows 10,000 samples. In the last three tasks readers led by vote, but AI was more accurate.',7.23,quiet)
-    g$txt(2,127.25,'Simple sampling draws randomly from disagreements. Weighted sampling prioritizes cases where more readers disagree with AI.',7.23,quiet)
+    g$txt(2,127.25,'Simple sampling draws disagreements at random. Weighted sampling favours cases where more readers disagree with AI.',7.23,quiet)
     g$draw('figS5')
   }
   scope <- function(){
     g=page(121)
     g$header(1,3.55,'a','Cases available for each comparison')
+    g$rect(2,181,7.8,14.65,'#EAEAEB')
     g$txt(2,11,'Source',7.43,axisInk,TRUE)
     g$txt(55,11,'Starting set',7.43,axisInk,TRUE)
     g$txt(112,11,'Scored',7.43,axisInk,TRUE)
@@ -616,14 +630,15 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     for(i in 1:6){
       y=18+(i-1)*6.9
       g$seg(2,y-3.35,181,y-3.35,rulecol,.18)
-      g$txt(2,y,src[i],7.65,ink,TRUE)
+      g$txt(2,y,src[i],8.8,ink,FALSE)
       g$txt(55,y,denom[i],7.6)
       g$seg(93,y,106,y,grey,.32,arrow=grid::arrow(length=grid::unit(1.4,'mm'),type='closed'))
-      g$txt(112,y,keep[i],7.53,blue,TRUE)
+      g$txt(112,y,keep[i],8.8,ink,TRUE)
       g$txt(181,y,truth[i],7.45,ink,FALSE,1)
     }
-    g$header(1,62.3,'b','The same answers are scored twice')
-    g$rect(2,51,70,94,'#EEF2F3')
+    g$seg(2,55.9,181,55.9,rulecol,.54)
+    g$header(1,62.3,'b','Two ways to score the same decisions')
+    g$rect(2,51,70,94,wash)
     g$txt(26.5,77,'AI and one reader',7.65,ink,TRUE,.5)
     g$txt(26.5,85,'Same case',7.55,quiet,FALSE,.5)
     g$seg(51,82,58,82,axisInk,.33);g$seg(58,76,58,88,axisInk,.33)
@@ -631,10 +646,13 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
       y=c(76,88)[i];co=c(blue,warm)[i]
       for(xx in c(58,129))g$seg(xx,y,xx+7,y,axisInk,.33,arrow=grid::arrow(length=grid::unit(1.2,'mm'),type='closed'))
       g$rect(67,129,y-5,y+5,c(paleBlue,paleRust)[i])
+      g$rect(67,68,y-5,y+5,co)
       g$txt(98,y,c('Recorded clinical diagnosis','Majority of three other answers')[i],7.48,co,TRUE,.5)
-      g$txt(140,y,c('Clinical gap','Peer gap')[i],7.6,co,TRUE)
+      g$point(140,y,co,c(21,22)[i],2.2,co)
+      g$txt(143.5,y,c('Clinical gap','Peer gap')[i],8.8,ink,TRUE)
     }
-    g$header(1,102,'c','Two ways to count positive cases')
+    g$seg(2,98,181,98,rulecol,.54)
+    g$header(1,102.7,'c','Which cases count as positive?')
     g$txt(2,110,'Sensitivity',7.42,ink,TRUE)
     g$txt(66,110,'How often did each side detect a clinically positive case?',7.42)
     g$txt(2,117,'Agreement on vote-positive cases',7.42,ink,TRUE)
@@ -653,13 +671,15 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
       v$peer_wrong/100
     }
     g=page(132)
-    g$txt(2,3.7,'Synthetic cases only',8.6,ink,TRUE)
+    g$txt(2,3.7,'False signals in synthetic cases',9.7,ink,TRUE)
     g$txt(2,10,'Both gaps were \u22127 points. The cells show false signals when checks favoured AI errors, neither side or correct AI calls.',7.55,quiet)
     g$header(48,20,'a','Constant chance of an AI win')
     g$header(118,20,'b','Varying chance of an AI win')
     g$txt(2,27.3,'Interval method',7.5,ink,TRUE)
     phr=c('Conservative','Normal','Jeffreys prior','Uniform prior','Peer-centred prior')
     kinds=c('conservative','sampling_normal','Jeffreys','uniform','peer_centered')
+    # One continuous sequential scale, with a shared key for both panels.
+    heat <- function(v) rgb(colorRamp(c('#F2F5F9','#C4D8EC','#89B1D6','#4575A7','#173764'))(v/55),maxColorValue=255)
     for(b in 1:2){
       left=c(49,119)[b]
       for(i in 1:3)g$txt(left+9.8+20.75*(i-1),27.3,c('AI errors','Random','AI correct')[i],7.26,axisInk,i==2,.5)
@@ -670,7 +690,7 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
           start=left+(i-1)*20.75
           v=get(c('equal_constant','equal_varying')[b],c(.5,1,2)[i],kinds[j])
           stopifnot(v>=0,v<=55)
-          co=rgb(colorRamp(c('#F5F7F7','#F2C398','#87280F'))(v/55),maxColorValue=255)
+          co=heat(v)
           # Pick the higher-contrast foreground for each tile, including intermediate shades.
           srgb=as.numeric(col2rgb(co))/255
           light=ifelse(srgb<=.04045,srgb/12.92,((srgb+.055)/1.055)^2.4)
@@ -688,7 +708,13 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     g$txt(2,105,'AI correct',7.65,ink,TRUE);g$txt(26,105,'Within a disagreement group, checks favoured cases where AI was right.',7.53)
     g$seg(2,112,181,112,rulecol,.23)
     g$txt(2,118,'Each percentage comes from 10,000 samples. Each sample includes 40 of 400 invented cases.',7.53,quiet)
-    g$txt(2,125,'Darker shading means more false signals. Both panels use the same scale from 0% to 55%.',7.53,quiet)
+    g$txt(2,125.5,'False signals (%)',8.8,ink,TRUE)
+    stops <- seq(0,55,length.out=181)
+    positions <- seq(49,175,length.out=181)
+    # Slightly overlap adjacent fills to avoid hairline seams in PDF readers.
+    g$rect(positions[1:180],positions[2:181]+.26,123.35,127.35,heat((stops[1:180]+stops[2:181])/2))
+    g$txt(45,125.5,'0',8.8,ink,FALSE,1)
+    g$txt(177,125.5,'55',8.8,ink,FALSE,0)
     g$draw('figS7')
   }
 
@@ -704,19 +730,22 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
     g$txt(181,3.4,'Contribution (points)',7.42,ink,TRUE,1)
     y=11+5.1*(0:6)
     x=linear(-10,1,58,148)
-    g$axis(x,c(-10,-8,-6,-4,-2,0,1),7.5,46,'Contribution to the change in gap (percentage points)')
+    g$seg(x(seq(-10,-2,2)),7.5,x(seq(-10,-2,2)),44.6,guide,.54)
+    g$axis(x,c(-10,-8,-6,-4,-2,0,1),7.5,44.6,'Contribution to the change in gap (percentage points)',zero=FALSE)
+    g$seg(x(0),7.5,x(0),44.6,zeroInk,.54)
     g$txt(2,y,paste0(d$label,' (',count(d$n),')'),7.45)
     for (i in seq_len(7)){
       g$rect(min(x(d$contribution_pp[i]),x(0)),max(x(d$contribution_pp[i]),x(0)),
-             y[i]-1.26,y[i]+1.26,sea)
+             y[i]-1.26,y[i]+1.26,if(i<=2)blue else '#91989F')
     }
     g$txt(181,y,number(d$contribution_pp),7.42,ink,FALSE,1)
-    g$header(1,60,'b','The mix of lesions differed by the number of responses')
+    g$seg(2,56.6,181,56.6,rulecol,.54)
+    g$header(1,61.2,'b','Lesion mix by number of responses')
     g$txt(2,66.6,'Responses',7.3,quiet,TRUE)
-    g$txt(c(37,65),66.6,c('All lesions','Non-target'),7.3,quiet,TRUE,1)
+    g$txt(c(40,65),66.6,c('All lesions','Non-target'),7.3,quiet,TRUE,1)
     g$txt(74,66.6,'Change in the gap',7.3,quiet,TRUE)
-    g$key(146,66.6,'All',sea,21)
-    g$key(160,66.6,'Non-target',violet,24)
+    g$key(145.3,66.6,'All',sea,21)
+    g$key(161.6,66.6,'Non-target',violet,24)
     cuts=c('4 or 5','6 to 10','11 to 20','21 or more')
     n_all=keyed(bands[bands$tissue_class=='all',],'responses',cuts)
     n_other=keyed(bands[bands$tissue_class=='other',],'responses',cuts)
@@ -725,20 +754,21 @@ if (!("--main" %in% commandArgs(trailingOnly = TRUE))) {
               all(abs(n_other$peer_pp-n_other$clinical_pp-n_other$change_pp)<1e-7))
     h=linear(-30,0,74,136)
     g$seg(2,69.9,181,69.9,rulecol,.2)
-    g$seg(h(c(-30,-20,-10)),70,h(c(-30,-20,-10)),97.2,guide,.18)
+    g$seg(h(c(-30,-20,-10)),70,h(c(-30,-20,-10)),96.45,guide,.18)
     for(i in 1:4){
       y=74+6.45*(i-1)
       g$txt(2,y,n_all$responses[i],7.45)
-      g$txt(c(37,65),y,count(c(n_all$lesions[i],n_other$lesions[i])),7.45,ink,FALSE,1)
+      g$txt(c(40,65),y,count(c(n_all$lesions[i],n_other$lesions[i])),7.45,ink,FALSE,1)
       x=h(c(n_all$change_pp[i],n_other$change_pp[i]))
-      g$seg(x[1],y-1.22,x[2],y+1.22,'#8C9BA4',.52)
-      g$point(x[1],y-1.22,sea,21,1.8,edge=sea)
-      g$point(x[2],y+1.22,violet,24,1.8,edge=violet)
-      g$txt(154.2,y,number(n_all$change_pp[i]),7.35,sea,TRUE,1)
-      g$txt(181,y,number(n_other$change_pp[i]),7.35,violet,TRUE,1)
+      g$seg(x[1],y-1.35,x[2],y+1.35,partner,.52)
+      g$point(x[1],y-1.35,sea,21,1.8,edge=sea)
+      g$point(x[2],y+1.35,violet,24,1.67,edge=violet)
+      g$txt(154.2,y,number(n_all$change_pp[i]),8.8,ink,FALSE,1)
+      g$txt(181,y,number(n_other$change_pp[i]),8.8,ink,FALSE,1)
     }
-    g$axis(h,c(-30,-20,-10,0),70,97.2,'Change within each group (percentage points)')
-    g$header(1,111,'c','Change by source of diagnosis in benign lesions from the challenge series')
+    g$axis(h,c(-30,-20,-10,0),70,96.45,'Change within each group (percentage points)')
+    g$seg(2,108.3,181,108.3,rulecol,.54)
+    g$header(1,112.8,'c','Benign challenge lesions by source of diagnosis')
     x=linear(-24,2,65,135.7)
     g$txt(57.5,117,'Clinical gap',7.3,quiet,TRUE,1)
     g$txt(181,117,'Change (95% interval)',7.31,quiet,TRUE,1)
